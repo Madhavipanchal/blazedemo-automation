@@ -1,0 +1,18 @@
+{
+  "route": {
+    "from": "Boston",
+    "to": "London"
+  },
+  "passenger": {
+    "name": "Alex Example",
+    "address": "123 Test Street",
+    "city": "Testville",
+    "state": "TS",
+    "zipCode": "00000",
+    "cardType": "visa",
+    "creditCardNumber": "4111111111111111",
+    "creditCardMonth": "12",
+    "creditCardYear": "2030",
+    "nameOnCard": "Alex Example"
+  }
+}
