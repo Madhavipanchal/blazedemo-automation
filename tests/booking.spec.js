@@ -3,6 +3,15 @@ const bookingData = require('../test-data/bookingData.json');
 const { log } = require('../utils/logger');
 const { getCardDetails } = require('../utils/testConfig');
 const { maskCard } = require('../utils/maskCard');
+const {
+  checkStep,
+  pageStep,
+  getFailedChecks,
+  setCurrentPage,
+  getCurrentPage,
+  hasScreenshotForPage,
+  captureFailureScreenshot
+} = require('../utils/checkStep');
 
 test('books the cheapest Boston to London flight', async ({
   homePage,
@@ -14,7 +23,8 @@ test('books the cheapest Boston to London flight', async ({
   let priceSummary;
   let card;
 
-  await test.step('Search flights page', async () => {
+  await pageStep('Search flights page', async () => {
+    setCurrentPage('Search flights page', homePage.page);
     await test.step('Search Boston to London', async () => {
       await homePage.open();
       await homePage.searchFlights(bookingData.route.from, bookingData.route.to);
@@ -58,13 +68,6 @@ test('books the cheapest Boston to London flight', async ({
       expect(cheapest.price).toBe(lowestPrice);
     });
 
-    for (const flight of flights) {
-      await log(
-        'info',
-        `Flight ${flight.flightNumber} | ${flight.airline} | Departs ${flight.departs} | Arrives ${flight.arrives} | ${flight.priceText}`
-      );
-    }
-
     const csvRows = [
       'Flight Number,Airline,Departs,Arrives,Price',
       ...flights.map((flight) =>
@@ -89,28 +92,28 @@ test('books the cheapest Boston to London flight', async ({
     );
   });
 
-  await test.step('Purchase page', async () => {
+  await pageStep('Purchase page', async () => {
+    setCurrentPage('Purchase page', purchasePage.page);
     await test.step('Choose the cheapest flight', async () => {
       await flightsPage.chooseFlight(cheapest);
     });
 
     priceSummary = await purchasePage.getPriceSummary();
-    const checkoutPriceMatchesList = priceSummary.price === cheapest.price;
     const priceConsistencyMessage =
       `Purchase page | Price: expected ${cheapest.price.toFixed(2)} (flight list), received ${priceSummary.price.toFixed(2)}`;
 
-    await test.step('Price consistency: list vs checkout', async () => {
-      expect.soft(
-        priceSummary.price,
-        priceConsistencyMessage
-      ).toBe(cheapest.price);
-      if (!checkoutPriceMatchesList) {
-        testInfo.annotations.push({
-          type: 'mismatch',
-          description: priceConsistencyMessage
-        });
-      }
-    });
+    await checkStep(
+      'Purchase page',
+      'Price consistency: list vs checkout',
+      purchasePage.page,
+      async () => {
+        expect(
+          priceSummary.price,
+          priceConsistencyMessage
+        ).toBe(cheapest.price);
+      },
+      [purchasePage.creditCardNumberInput]
+    );
 
     await test.step('Checkout total equals price plus arbitrary fees and taxes', async () => {
       expect(
@@ -132,71 +135,80 @@ test('books the cheapest Boston to London flight', async ({
     );
 
     const purchaseFlightDetails = await purchasePage.getFlightDetails();
-    const purchaseAirlineMatchesSelected =
-      purchaseFlightDetails.airline === cheapest.airline;
     const airlineConsistencyMessage =
       `Purchase page | Airline: expected ${cheapest.airline}, received ${purchaseFlightDetails.airline}`;
-    await test.step('Flight consistency: airline', async () => {
-      expect.soft(
-        purchaseFlightDetails.airline,
-        airlineConsistencyMessage
-      ).toBe(cheapest.airline);
-      if (!purchaseAirlineMatchesSelected) {
-        testInfo.annotations.push({
-          type: 'mismatch',
-          description: airlineConsistencyMessage
-        });
-      }
-    });
+    await checkStep(
+      'Purchase page',
+      'Flight consistency: airline',
+      purchasePage.page,
+      async () => {
+        expect(
+          purchaseFlightDetails.airline,
+          airlineConsistencyMessage
+        ).toBe(cheapest.airline);
+      },
+      [purchasePage.creditCardNumberInput]
+    );
 
-    const purchaseFlightNumberMatchesSelected =
-      purchaseFlightDetails.flightNumber === cheapest.flightNumber;
     const flightNumberConsistencyMessage =
       `Purchase page | Flight number: expected ${cheapest.flightNumber}, received ${purchaseFlightDetails.flightNumber}`;
-    await test.step('Flight consistency: flight number', async () => {
-      expect.soft(
-        purchaseFlightDetails.flightNumber,
-        flightNumberConsistencyMessage
-      ).toBe(cheapest.flightNumber);
-      if (!purchaseFlightNumberMatchesSelected) {
-        testInfo.annotations.push({
-          type: 'mismatch',
-          description: flightNumberConsistencyMessage
-        });
-      }
-    });
+    await checkStep(
+      'Purchase page',
+      'Flight consistency: flight number',
+      purchasePage.page,
+      async () => {
+        expect(
+          purchaseFlightDetails.flightNumber,
+          flightNumberConsistencyMessage
+        ).toBe(cheapest.flightNumber);
+      },
+      [purchasePage.creditCardNumberInput]
+    );
 
     await test.step('Enter passenger details and purchase flight', async () => {
       card = getCardDetails();
+      await purchasePage.creditCardNumberInput.evaluate((input) => {
+        input.style.setProperty('color', 'transparent', 'important');
+        input.style.setProperty('-webkit-text-fill-color', 'transparent', 'important');
+        input.style.setProperty('caret-color', 'transparent', 'important');
+      });
       await purchasePage.fillPassengerDetails(bookingData.passenger, card);
       await log('info', `Card number ${maskCard(card.CARD_NUMBER)}`);
       await purchasePage.purchase();
     });
   });
 
-  await test.step('Confirmation page', async () => {
+  await pageStep('Confirmation page', async () => {
+    setCurrentPage('Confirmation page', confirmationPage.page);
+    await test.step('Confirmation URL is correct', async () => {
+      await expect(
+        confirmationPage.page,
+        `Confirmation page | URL: expected to contain confirmation.php, received ${confirmationPage.page.url()}`
+      ).toHaveURL(/confirmation\.php/);
+    });
+
     await test.step('Confirmation heading is visible', async () => {
       await expect(confirmationPage.confirmationHeading).toBeVisible();
     });
 
     const bookingDetails = await confirmationPage.getBookingDetails();
-    await test.step('Booking ID is present', async () => {
+    await test.step('Booking ID is non-empty and numeric', async () => {
       expect(bookingDetails.bookingId).not.toBe('');
+      expect(bookingDetails.bookingId).toMatch(/^\d+$/);
       await log('info', `Booking ID ${bookingDetails.bookingId}`);
     });
 
-    const confirmationMatchesCheckout = bookingDetails.amount === priceSummary.total;
     const amountConsistencyMessage =
       `Confirmation page | Amount: expected ${priceSummary.total.toFixed(2)} (checkout total), received ${bookingDetails.amount.toFixed(2)}`;
-    await test.step('Amount consistency: checkout vs confirmation', async () => {
-      expect.soft(bookingDetails.amount, amountConsistencyMessage).toBe(priceSummary.total);
-      if (!confirmationMatchesCheckout) {
-        testInfo.annotations.push({
-          type: 'mismatch',
-          description: amountConsistencyMessage
-        });
-      }
-    });
+    await checkStep(
+      'Confirmation page',
+      'Amount consistency: checkout vs confirmation',
+      confirmationPage.page,
+      async () => {
+        expect(bookingDetails.amount, amountConsistencyMessage).toBe(priceSummary.total);
+      },
+      [purchasePage.creditCardNumberInput]
+    );
 
     const listPricePlusFees = Number(
       (cheapest.price + priceSummary.arbitraryFeesAndTaxes).toFixed(2)
@@ -205,19 +217,19 @@ test('books the cheapest Boston to London flight', async ({
       bookingDetails.amount === cheapest.price
       || bookingDetails.amount === listPricePlusFees;
     const validation4Message =
-      `Confirmation page | Amount: received ${bookingDetails.amount.toFixed(2)}, expected ${cheapest.price.toFixed(2)} (flight price) or ${listPricePlusFees.toFixed(2)} (flight price + arbitrary fees and taxes)`;
-    await test.step('Validation 4: confirmation amount matches selected flight price or total', async () => {
-      expect.soft(
-        confirmationMatchesListPrice,
-        validation4Message
-      ).toBe(true);
-      if (!confirmationMatchesListPrice) {
-        testInfo.annotations.push({
-          type: 'mismatch',
-          description: validation4Message
-        });
-      }
-    });
+      `Confirmation page | Amount: expected ${cheapest.price.toFixed(2)} (flight price) or ${listPricePlusFees.toFixed(2)} (flight price + arbitrary fees and taxes), received ${bookingDetails.amount.toFixed(2)}`;
+    await checkStep(
+      'Confirmation page',
+      'Amount matches selected flight price (assignment validation 4)',
+      confirmationPage.page,
+      async () => {
+        expect(
+          confirmationMatchesListPrice,
+          validation4Message
+        ).toBe(true);
+      },
+      [purchasePage.creditCardNumberInput]
+    );
 
     await test.step('Confirmation card display is masked', async () => {
       expect(bookingDetails.cardNumber).toMatch(/^x+\d{4}$/i);
@@ -226,35 +238,62 @@ test('books the cheapest Boston to London flight', async ({
       expect(bookingDetails.cardNumber).not.toContain(card.CARD_NUMBER);
     });
 
-    await testInfo.attach('Price comparison', {
+    const expectedMaskedCard =
+      `${'x'.repeat(card.CARD_NUMBER.length - 4)}${card.CARD_NUMBER.slice(-4)}`;
+    await checkStep(
+      'Confirmation page',
+      'Card number: displayed masked card matches the entered card',
+      confirmationPage.page,
+      async () => {
+        expect(
+          bookingDetails.cardNumber,
+          `Confirmation page | Card number: expected ${expectedMaskedCard}, received ${bookingDetails.cardNumber}`
+        ).toBe(expectedMaskedCard);
+      },
+      [purchasePage.creditCardNumberInput]
+    );
+
+    await testInfo.attach('Booking details', {
       body: [
-        'Stage,Amount',
-        `Flight list price,${cheapest.price.toFixed(2)}`,
-        `Checkout price,${priceSummary.price.toFixed(2)}`,
-        `Arbitrary Fees and Taxes,${priceSummary.arbitraryFeesAndTaxes.toFixed(2)}`,
-        `Total,${priceSummary.total.toFixed(2)}`,
-        `Confirmation amount,${bookingDetails.amount.toFixed(2)}`,
-        `Flight list price + arbitrary fees and taxes,${listPricePlusFees.toFixed(2)}`
+        'Field,Value',
+        `Booking ID,${bookingDetails.bookingId}`,
+        `Amount,${bookingDetails.amount.toFixed(2)}`,
+        `Card Number,${bookingDetails.cardNumber}`
       ].join('\n'),
       contentType: 'text/csv'
     });
-
-    const shownDigits = bookingDetails.cardNumber.slice(-4);
-    const digitPosition = shownDigits === card.CARD_NUMBER.slice(-4)
-      ? 'last'
-      : shownDigits === card.CARD_NUMBER.slice(0, 4)
-        ? 'first'
-        : 'neither the first nor last';
 
     await test.step('Log confirmation details', async () => {
       await log(
         'info',
         `Confirmation | Amount ${bookingDetails.amount.toFixed(2)} | Status ${bookingDetails.status ?? 'not shown'} | Card ${bookingDetails.cardNumber}`
       );
-      await log(
-        'info',
-        `The site shows ${shownDigits}, matching ${digitPosition} four digits of the configured card`
-      );
     });
   });
+
+  const failedChecks = getFailedChecks();
+  if (failedChecks.length > 0) {
+    const failedCheckSummary = failedChecks
+      .map((failure, index) => `${index + 1}. ${failure.name}\n${failure.message}`)
+      .join('\n------------------------------------------------------------\n\n');
+    throw new Error(`Deferred checks failed:\n${failedCheckSummary}`);
+  }
+});
+
+test.afterEach(async ({ purchasePage }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) {
+    return;
+  }
+
+  const currentPage = getCurrentPage();
+  if (!currentPage || hasScreenshotForPage(currentPage.name)) {
+    return;
+  }
+
+  await captureFailureScreenshot(
+    currentPage.name,
+    currentPage.page,
+    [purchasePage.creditCardNumberInput],
+    true
+  );
 });
