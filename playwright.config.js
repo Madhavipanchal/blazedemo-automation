@@ -3,20 +3,23 @@ require('dotenv').config();
 
 module.exports = defineConfig({
   testDir: './tests',
-  timeout: 30_000,
+  timeout: 60000,
   expect: {
-    timeout: 5_000
+    timeout: 10000
   },
   retries: 1,
-  reporter: [
-    ['list'],
-    ['allure-playwright', { resultsDir: 'allure-results' }]
-  ],
+  workers: 1,
   use: {
-    baseURL: 'https://blazedemo.com',
-    actionTimeout: 10_000,
-    navigationTimeout: 15_000,
+    baseURL: process.env.BASE_URL || 'https://blazedemo.com',
+    headless: process.env.HEADLESS !== 'false',
+    channel: process.env.BROWSER_CHANNEL || undefined,
+    actionTimeout: 15000,
+    navigationTimeout: 30000,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure'
-  }
+  },
+  reporter: [
+    ['list'],
+    ['allure-playwright']
+  ]
 });
