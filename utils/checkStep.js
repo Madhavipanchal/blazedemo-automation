@@ -57,8 +57,9 @@ async function captureFailureScreenshot(pageName, page, maskLocators, unexpected
   }
 
   const pageFileName = sanitizeFileName(pageName);
+  const projectName = sanitizeFileName(test.info().project.name);
   const failureSuffix = unexpected ? '-unexpected-failure' : '';
-  const fileName = `${pageFileName}${failureSuffix}_${formatLocalTimestamp()}.png`;
+  const fileName = `${pageFileName}${failureSuffix}_${projectName}_${formatLocalTimestamp()}.png`;
   const screenshot = await page.screenshot({ mask: maskLocators });
 
   await test.info().attach(fileName, {

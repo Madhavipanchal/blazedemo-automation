@@ -35,7 +35,8 @@ const test = base.extend({
           return attachment;
         }
 
-        const fileName = `${sanitizeFileName(testInfo.title)}_${formatLocalTimestamp()}.webm`;
+        const projectName = sanitizeFileName(testInfo.project.name);
+        const fileName = `${sanitizeFileName(testInfo.title)}_${projectName}_${formatLocalTimestamp()}.webm`;
         const renamedPath = path.join(path.dirname(attachment.path), fileName);
         fs.renameSync(attachment.path, renamedPath);
         return { ...attachment, name: fileName, path: renamedPath };
