@@ -17,7 +17,7 @@ and verify the booking. Stack: Playwright, JavaScript (CommonJS), Allure.
 - Use dummy card data only (4111111111111111). Never real data.
 - No commented-out code or dead code. Clear, consistent naming.
 - Log key steps via utils/logger.js and use test.step for the Allure report.
-- playwright.config.js reads environment-specific settings (BASE_URL, HEADLESS, BROWSER_CHANNEL) from .env via dotenv. Never hardcode them or remove dotenv.
+- playwright.config.js reads environment-specific settings (BASE_URL, HEADLESS) from .env via dotenv. Never hardcode them or remove dotenv.
 - Card data (CARD_NUMBER, CARD_MONTH, CARD_YEAR, NAME_ON_CARD) comes from .env, never from test-data/. Fail fast with a clear error if any is missing. Never log, attach to Allure or print the full card number; only the masked form from utils/maskCard.js.
 - .env is never committed. .env.example holds only dummy values (public test card 4111111122223333) with comments.
 
@@ -35,5 +35,5 @@ and verify the booking. Stack: Playwright, JavaScript (CommonJS), Allure.
 
 ## Environment configuration
 
-playwright.config.js reads environment-specific settings (BASE_URL, HEADLESS, BROWSER_CHANNEL) from .env via dotenv.
+playwright.config.js reads environment-specific settings (BASE_URL, HEADLESS) from .env via dotenv.
 Never hardcode them or remove dotenv.

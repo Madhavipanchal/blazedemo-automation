@@ -1,4 +1,4 @@
-const { defineConfig } = require('@playwright/test');
+const { defineConfig, devices } = require('@playwright/test');
 require('dotenv').config();
 
 module.exports = defineConfig({
@@ -12,7 +12,6 @@ module.exports = defineConfig({
   use: {
     baseURL: process.env.BASE_URL || 'https://blazedemo.com',
     headless: process.env.HEADLESS !== 'false',
-    channel: process.env.BROWSER_CHANNEL || undefined,
     actionTimeout: 15000,
     navigationTimeout: 30000,
     screenshot: 'off',
@@ -22,5 +21,21 @@ module.exports = defineConfig({
   reporter: [
     ['list'],
     ['allure-playwright', { detail: false }]
+  ],
+  projects: [
+    {
+      name: 'edge',
+      use: {
+        ...devices['Desktop Edge'],
+        channel: 'msedge'
+      }
+    },
+    {
+      name: 'chrome',
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: 'chrome'
+      }
+    }
   ]
 });
