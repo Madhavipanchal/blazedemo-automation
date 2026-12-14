@@ -15,11 +15,12 @@ module.exports = defineConfig({
     channel: process.env.BROWSER_CHANNEL || undefined,
     actionTimeout: 15000,
     navigationTimeout: 30000,
-    screenshot: 'only-on-failure',
-    trace: 'retain-on-failure'
+    screenshot: 'off',
+    trace: 'retain-on-failure',
+    video: 'retain-on-failure'
   },
   reporter: [
     ['list'],
-    ['allure-playwright']
+    ['allure-playwright', { detail: false }]
   ]
 });
