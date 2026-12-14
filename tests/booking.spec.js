@@ -1,4 +1,5 @@
 const { test, expect } = require('../fixtures/pages');
+const allure = require('allure-js-commons');
 const bookingData = require('../test-data/bookingData.json');
 const { log } = require('../utils/logger');
 const { getCardDetails } = require('../utils/testConfig');
@@ -19,6 +20,11 @@ test('books the cheapest Boston to London flight', async ({
   purchasePage,
   confirmationPage
 }, testInfo) => {
+  await allure.parameter(
+    'browser',
+    testInfo.project.name
+  );
+
   let cheapest;
   let priceSummary;
   let card;
