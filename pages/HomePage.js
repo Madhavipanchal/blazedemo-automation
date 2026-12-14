@@ -9,12 +9,14 @@ class HomePage {
 
   /** Opens the BlazeDemo home page. */
   async open() {
-    throw new Error('HomePage.open is not implemented yet.');
+    await this.page.goto('/');
   }
 
   /** Selects a departure and destination and submits the flight search. */
   async searchFlights(from, to) {
-    throw new Error('HomePage.searchFlights is not implemented yet.');
+    await this.fromPortSelect.selectOption(from);
+    await this.toPortSelect.selectOption(to);
+    await this.findFlightsButton.click();
   }
 }
 
