@@ -3,10 +3,20 @@ function parsePrice(priceText) {
     throw new TypeError('Price must be provided as a string.');
   }
 
-  const normalizedPrice = priceText.trim().replace(/[$,\s]/g, '');
-  const price = Number(normalizedPrice);
+  const trimmedPrice = priceText.trim();
+  if (!trimmedPrice) {
+    throw new TypeError('Invalid price: empty value');
+  }
 
-  if (!normalizedPrice || !Number.isFinite(price)) {
+  const withoutCommas = trimmedPrice.replace(/,/g, '');
+  const match = withoutCommas.match(/^\$?\s*(\d+(?:\.\d+)?)\s*(?:USD)?$/i);
+
+  if (!match) {
+    throw new TypeError(`Invalid price: ${priceText}`);
+  }
+
+  const price = Number(match[1]);
+  if (!Number.isFinite(price)) {
     throw new TypeError(`Invalid price: ${priceText}`);
   }
 
